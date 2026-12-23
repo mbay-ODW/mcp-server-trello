@@ -16,6 +16,8 @@ services:
     restart: unless-stopped
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-debug}
+      # Local only (port bound to 127.0.0.1): run without auth
+      - ALLOW_NO_AUTH=true
       - MCP_TRANSPORT=http
       - PORT=3000
       # Trello credentials

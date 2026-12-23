@@ -74,17 +74,23 @@ function buildAuthMiddleware(): RequestHandler {
       `OIDC_CLIENT_SECRET=${oidcClientSecret ? `set(${oidcClientSecret.length} chars)` : 'NOT SET'}`
   );
 
-  if (!mcpApiKey && (!oidcIntrospectionUrl || !oidcClientId || !oidcClientSecret)) {
-    log.warn(
-      '[auth] NEITHER static MCP_API_KEY NOR a complete OIDC triple is configured – ALL requests will be accepted unauthenticated (dev mode).'
-    );
+  const authConfigured =
+    !!mcpApiKey || !!(oidcIntrospectionUrl && oidcClientId && oidcClientSecret);
+  // Fail closed: without any credentials configured the server must not start.
+  if (!authConfigured) {
+    if (!['1', 'true', 'yes'].includes((process.env.ALLOW_NO_AUTH ?? '').toLowerCase())) {
+      throw new Error(
+        '[auth] Neither MCP_API_KEY nor a complete OIDC triple configured - refusing to start (set ALLOW_NO_AUTH=true for local dev only).'
+      );
+    }
+    log.warn('[auth] ALLOW_NO_AUTH set - ALL requests pass unauthenticated.');
   }
 
   async function isAuthorized(req: Request): Promise<AuthResult> {
     const tag = `${req.method} ${req.path}`;
 
-    // No auth configured at all → fall through (local dev / behind another auth layer).
-    if (!mcpApiKey && (!oidcIntrospectionUrl || !oidcClientId || !oidcClientSecret)) {
+    // Only reachable with ALLOW_NO_AUTH=true (local dev).
+    if (!authConfigured) {
       return { ok: true };
     }
 
@@ -232,6 +238,7 @@ function registerDiscoveryRoutes(app: express.Express): void {
 // ---------------------------------------------------------------------------
 
 export async function runHttp(trelloServer: TrelloServer): Promise<void> {
+  const authMiddleware = buildAuthMiddleware();
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 8000;
   const mcpServer = trelloServer.mcpServer;
 
@@ -252,8 +259,6 @@ export async function runHttp(trelloServer: TrelloServer): Promise<void> {
 
   // Public (unauthenticated) discovery first.
   registerDiscoveryRoutes(app);
-
-  const authMiddleware = buildAuthMiddleware();
 
   // ------------------------------------------------------------------------
   // Streamable-HTTP transport (current MCP spec) – STATEFUL.
