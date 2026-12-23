@@ -12,7 +12,7 @@ services:
       - MCP_TRANSPORT=http
       - PORT=3000
       # Auth – static fallback Bearer token (Claude Desktop / direct API)
-      - MCP_API_KEY=${MCP_API_KEY}
+      - MCP_API_KEY=${MCP_API_KEY:?MCP_API_KEY is not set}
       # Authelia OIDC token introspection (Claude.ai OAuth flow)
       - OIDC_INTROSPECTION_URL=${OIDC_INTROSPECTION_URL:-http://authelia:9091/api/oidc/introspection}
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-trello-mcp}
